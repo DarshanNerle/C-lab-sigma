@@ -7,6 +7,9 @@ import LabFeedbackModal from './LabFeedbackModal';
 /**
  * LabSessionController - Handles the start/end flow of a lab session
  * with a timer and a feedback modal (Google Cloud Skills style).
+ *
+ * Refined flow:
+ *   Click "End Lab" → Feedback Modal opens immediately → Submit → onEnd fires
  */
 export default function LabSessionController({ 
     onStart, 
@@ -18,7 +21,6 @@ export default function LabSessionController({
     const [isActive, setIsActive] = useState(externalActive);
     const [isPaused, setIsPaused] = useState(false);
     const [timeLeft, setTimeLeft] = useState(durationMinutes * 60);
-    const [showConfirmEnd, setShowConfirmEnd] = useState(false);
     const [showFeedbackModal, setShowFeedbackModal] = useState(false);
     const timerRef = useRef(null);
 
@@ -40,7 +42,7 @@ export default function LabSessionController({
                 setTimeLeft(prev => prev - 1);
             }, 1000);
         } else if (timeLeft <= 0 && isActive && !isPaused) {
-            handleRequestEnd();
+            handleEndLab();
         }
 
         return () => {
@@ -62,25 +64,21 @@ export default function LabSessionController({
         if (onStart) onStart();
     };
 
-    const handleRequestEnd = () => {
+    // Directly open the feedback modal — no intermediate confirm step
+    const handleEndLab = () => {
         setIsPaused(true);
-        setShowConfirmEnd(false);
         setShowFeedbackModal(true);
     };
 
-    const handleCancelEnd = () => {
-        setIsPaused(false);
-        setShowConfirmEnd(false);
-    }
-
     const handleFinalSubmit = (feedbackData) => {
+        const timeSpent = durationMinutes * 60 - timeLeft;
         setIsActive(false);
         setIsPaused(false);
         setShowFeedbackModal(false);
         soundManager.play('clink');
         if (onEnd) {
             onEnd({ 
-                timeSpent: durationMinutes * 60 - timeLeft,
+                timeSpent,
                 feedback: feedbackData 
             });
         }
@@ -131,33 +129,14 @@ export default function LabSessionController({
                                 <span className="text-[8px] font-bold text-slate-500 uppercase tracking-widest hidden md:block">Session Time</span>
                             </div>
 
-                            <div className="relative">
-                                {!showConfirmEnd ? (
-                                    <button
-                                        onClick={() => setShowConfirmEnd(true)}
-                                        className="flex items-center gap-2 text-rose-400 hover:text-rose-300 transition-colors py-1 shadow-sm"
-                                    >
-                                        <Square className="w-4 h-4 fill-current" />
-                                        <span className="text-[10px] font-black uppercase tracking-widest leading-none">End Lab</span>
-                                    </button>
-                                ) : (
-                                    <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-2 bg-slate-950 border border-white/10 rounded-xl p-1 whitespace-nowrap z-[1000] shadow-2xl">
-                                        <span className="text-[9px] font-bold text-slate-400 px-2 uppercase">Confirm End?</span>
-                                        <button
-                                            onClick={handleRequestEnd}
-                                            className="px-3 py-1 bg-rose-600 rounded-lg text-[10px] font-black uppercase text-white hover:bg-rose-500 transition-colors"
-                                        >
-                                            Yes, End
-                                        </button>
-                                        <button
-                                            onClick={handleCancelEnd}
-                                            className="px-3 py-1 bg-slate-800 rounded-lg text-[10px] font-black uppercase text-slate-300 hover:bg-slate-700 transition-colors"
-                                        >
-                                            Cancel
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
+                            {/* End Lab — opens feedback modal immediately */}
+                            <button
+                                onClick={handleEndLab}
+                                className="flex items-center gap-2 text-rose-400 hover:text-rose-300 transition-colors py-1 shadow-sm"
+                            >
+                                <Square className="w-4 h-4 fill-current" />
+                                <span className="text-[10px] font-black uppercase tracking-widest leading-none">End Lab</span>
+                            </button>
                         </motion.div>
                     )}
                 </AnimatePresence>

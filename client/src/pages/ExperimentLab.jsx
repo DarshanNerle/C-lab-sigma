@@ -32,6 +32,7 @@ import { useThemeContext } from '../context/ThemeContext';
 import useAuthStore from '../store/useAuthStore';
 import WorkspacePanel from '../components/experiment-lab/WorkspacePanel';
 import LabSessionController from '../components/lab2D/LabSessionController';
+import LabReportModal from '../components/lab2D/LabReportModal';
 import useGameStore from '../store/useGameStore';
 import {
   MAX_UPLOAD_SIZE_BYTES,
@@ -682,6 +683,7 @@ export default function ExperimentLab() {
   const [manualResultValue, setManualResultValue] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [autoVolumeCalc, setAutoVolumeCalc] = useState(true);
+  const [labSummaryData, setLabSummaryData] = useState(null);
   const previousStepRef = useRef(-1);
   const previousWarningRef = useRef('');
   const experimentStartRef = useRef(Date.now());
@@ -1748,7 +1750,14 @@ export default function ExperimentLab() {
             isActive={hasStarted}
             onStart={startExperiment}
             onEnd={async (results) => {
-              addXP(250); 
+              addXP(250);
+              setLabSummaryData({
+                labName: selectedExperiment?.title || "Advanced Experiment Lab",
+                xpGained: 250,
+                rating: results.feedback?.rating || 5,
+                durationSeconds: results.timeSpent,
+                chemicalsCount: labStatus.chemicalsLoaded || 1
+              });
               try {
                 await addDoc(collection(db, 'experiment_history'), {
                   experimentName: selectedExperiment?.title || "Advanced Experiment Lab",
@@ -1761,11 +1770,9 @@ export default function ExperimentLab() {
                   duration: Math.round(results.timeSpent / 60),
                   completedAt: serverTimestamp()
                 });
-                pushNotification('Lab Complete', 'Session archived. +250 XP earned.', 'success');
               } catch (e) {
                 pushNotification('Sync Warning', 'Lab completed but cloud sync failed.', 'warning');
               }
-              resetExperiment('manual');
             }}
             durationMinutes={60}
           />
@@ -1938,6 +1945,15 @@ export default function ExperimentLab() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <LabReportModal
+        isOpen={!!labSummaryData}
+        onClose={() => {
+          setLabSummaryData(null);
+          resetExperiment('manual');
+        }}
+        summaryData={labSummaryData}
+      />
     </div>
   );
 }

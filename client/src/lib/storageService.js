@@ -78,6 +78,10 @@ const normalizeUserRecord = (data = {}, fallbackEmail = '', fallbackUid = '') =>
         level: Number.isFinite(Number(data.level)) ? Number(data.level) : 1,
         xp: Number.isFinite(Number(data.xp)) ? Number(data.xp) : 0,
         badges: Array.isArray(data.badges) ? data.badges : [],
+        activityLog: data.activityLog && typeof data.activityLog === 'object' ? data.activityLog : {},
+        currentStreak: Number.isFinite(Number(data.currentStreak)) ? Number(data.currentStreak) : 0,
+        longestStreak: Number.isFinite(Number(data.longestStreak)) ? Number(data.longestStreak) : 0,
+        lastActiveDate: typeof data.lastActiveDate === 'string' ? data.lastActiveDate : '',
         currentLabState: labStateValue,
         aiHistory: history,
         settings: { ...baseSettings(), ...settingsValue },
@@ -97,6 +101,10 @@ const buildUserRecord = ({ uid, email, name = '' }) => {
         level: 1,
         xp: 0,
         badges: [],
+        activityLog: {},
+        currentStreak: 0,
+        longestStreak: 0,
+        lastActiveDate: '',
         currentLabState: baseLabState(),
         aiHistory: [],
         settings: baseSettings(),
@@ -798,6 +806,48 @@ class StorageService {
             }
 
             this.updateLocalExperimentProgress(normalizedEmail, experimentId, progress);
+            return { ok: true, source: 'local', storageMode: STORAGE_MODES.LOCAL };
+        });
+    }
+
+    async saveStreakAndActivity({ email, activityLog, currentStreak, longestStreak, lastActiveDate }) {
+        const { uid, email: normalizedEmail } = this.getAuthIdentity(email);
+        if (!normalizedEmail) return { ok: false, source: 'local', storageMode: this.storageMode };
+
+        const writeKey = `saveStreak:${uid || 'local'}:${normalizedEmail}`;
+        return this.dedupeWrite(writeKey, async () => {
+            if (this.canUseFirebase(uid)) {
+                try {
+                    await setDoc(doc(db, 'users', uid), {
+                        activityLog: activityLog || {},
+                        currentStreak: currentStreak || 0,
+                        longestStreak: longestStreak || 0,
+                        lastActiveDate: lastActiveDate || '',
+                        updatedAt: new Date()
+                    }, { merge: true });
+
+                    this.setStorageMode(STORAGE_MODES.FIREBASE);
+                    this.saveLocalUserRecord(normalizedEmail, {
+                        activityLog: activityLog || {},
+                        currentStreak: currentStreak || 0,
+                        longestStreak: longestStreak || 0,
+                        lastActiveDate: lastActiveDate || ''
+                    });
+                    return { ok: true, source: 'firebase', storageMode: STORAGE_MODES.FIREBASE };
+                } catch (error) {
+                    if (!this.shouldFallback(error)) return { ok: false, error: error?.message || 'Failed to save streak', source: 'firebase', storageMode: STORAGE_MODES.FIREBASE };
+                    this.setStorageMode(STORAGE_MODES.LOCAL);
+                }
+            } else if (this.storageMode !== STORAGE_MODES.LOCAL) {
+                this.setStorageMode(STORAGE_MODES.LOCAL);
+            }
+
+            this.saveLocalUserRecord(normalizedEmail, {
+                activityLog: activityLog || {},
+                currentStreak: currentStreak || 0,
+                longestStreak: longestStreak || 0,
+                lastActiveDate: lastActiveDate || ''
+            });
             return { ok: true, source: 'local', storageMode: STORAGE_MODES.LOCAL };
         });
     }

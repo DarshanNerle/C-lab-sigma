@@ -26,6 +26,56 @@ const scheduleXpSync = (amount) => {
     }, 700);
 };
 
+const getDaysBetween = (dateStr1, dateStr2) => {
+    if (!dateStr1 || !dateStr2) return Infinity;
+    const d1 = new Date(dateStr1 + 'T00:00:00');
+    const d2 = new Date(dateStr2 + 'T00:00:00');
+    const diffTime = Math.abs(d2 - d1);
+    return Math.round(diffTime / (1000 * 60 * 60 * 24));
+};
+
+const getTodayString = () => {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+};
+
+const recordActivityInternal = (state, amount = 1) => {
+    const today = getTodayString();
+    const lastActive = state.lastActiveDate || '';
+    
+    let currentStreak = state.currentStreak || 0;
+    let longestStreak = state.longestStreak || 0;
+    
+    if (!lastActive) {
+        currentStreak = 1;
+        longestStreak = 1;
+    } else {
+        const days = getDaysBetween(lastActive, today);
+        if (days === 1) {
+            currentStreak += 1;
+        } else if (days > 1) {
+            currentStreak = 1;
+        }
+        // if days === 0 (same day), currentStreak doesn't change
+        if (currentStreak > longestStreak) {
+            longestStreak = currentStreak;
+        }
+    }
+    
+    const activityLog = { ...(state.activityLog || {}) };
+    activityLog[today] = (activityLog[today] || 0) + amount;
+    
+    return {
+        activityLog,
+        currentStreak,
+        longestStreak,
+        lastActiveDate: today
+    };
+};
+
 const useGameStore = create(
     persist(
         (set, get) => ({
@@ -37,6 +87,10 @@ const useGameStore = create(
             badges: [],
             discoveredReactions: [],
             inventory: [],
+            activityLog: {},
+            currentStreak: 0,
+            longestStreak: 0,
+            lastActiveDate: '',
 
             addXP: (amount, multiplier = 1) => {
                 const finalAmount = amount * multiplier;
@@ -55,14 +109,48 @@ const useGameStore = create(
                     const leveledUp = newLevel > state.level;
                     const skillPointsGained = leveledUp ? (newLevel - state.level) * 5 : 0;
 
+                    const activityState = recordActivityInternal(state, 1);
+
+                    // Background sync the streak stats
+                    const email = useAuthStore.getState().user?.email;
+                    if (email) {
+                        storageService.saveStreakAndActivity({
+                            email,
+                            activityLog: activityState.activityLog,
+                            currentStreak: activityState.currentStreak,
+                            longestStreak: activityState.longestStreak,
+                            lastActiveDate: activityState.lastActiveDate
+                        }).catch(() => {});
+                    }
+
                     return {
                         xp: newTotalXP,
                         level: newLevel,
                         rank: newRank,
-                        skillPoints: state.skillPoints + skillPointsGained
+                        skillPoints: state.skillPoints + skillPointsGained,
+                        ...activityState
                     };
                 });
                 scheduleXpSync(finalAmount);
+            },
+
+            recordActivity: (amount = 1) => {
+                set((state) => {
+                    const activityState = recordActivityInternal(state, amount);
+                    
+                    const email = useAuthStore.getState().user?.email;
+                    if (email) {
+                        storageService.saveStreakAndActivity({
+                            email,
+                            activityLog: activityState.activityLog,
+                            currentStreak: activityState.currentStreak,
+                            longestStreak: activityState.longestStreak,
+                            lastActiveDate: activityState.lastActiveDate
+                        }).catch(() => {});
+                    }
+                    
+                    return activityState;
+                });
             },
 
             addSkillPoints: (amount) => set((state) => ({
@@ -83,7 +171,8 @@ const useGameStore = create(
 
             resetGameStats: () => set({
                 xp: 0, level: 1, rank: 'Novice Alchemist',
-                badges: [], discoveredReactions: [], inventory: []
+                badges: [], discoveredReactions: [], inventory: [],
+                activityLog: {}, currentStreak: 0, longestStreak: 0, lastActiveDate: ''
             }),
 
             syncGameStats: (userData) => {
@@ -100,7 +189,11 @@ const useGameStore = create(
                     xp,
                     level,
                     rank,
-                    badges: userData.badges || []
+                    badges: userData.badges || [],
+                    activityLog: userData.activityLog || {},
+                    currentStreak: userData.currentStreak || 0,
+                    longestStreak: userData.longestStreak || 0,
+                    lastActiveDate: userData.lastActiveDate || ''
                 });
             }
         }),

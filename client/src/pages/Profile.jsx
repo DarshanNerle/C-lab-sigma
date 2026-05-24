@@ -6,6 +6,7 @@ import useGameStore from '../store/useGameStore';
 import useAuthStore from '../store/useAuthStore';
 import useAIStore from '../store/useAIStore';
 import LevelBadge from '../components/gamification/LevelBadge';
+import StreakCalendar from '../components/gamification/StreakCalendar';
 import { logoutUser } from '../firebase/auth';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 
@@ -14,6 +15,14 @@ export default function Profile() {
     const store = useGameStore();
     const { user, profile, clearUser } = useAuthStore();
     const scientistName = profile?.name || user?.displayName || user?.email?.split('@')[0] || 'Guest Scientist';
+    const recordActivity = useGameStore((state) => state.recordActivity);
+
+    // Auto-record active check-in for today when user views their profile
+    React.useEffect(() => {
+        if (user?.email) {
+            recordActivity(1);
+        }
+    }, [user?.email, recordActivity]);
 
     const handleLogout = async () => {
         try {
@@ -72,6 +81,9 @@ export default function Profile() {
                     <LevelBadge className="scale-110" />
                 </div>
             </GlassCard>
+
+            {/* STREAK & CONTRIBUTION CALENDAR */}
+            <StreakCalendar />
 
             <div className="rounded-3xl border border-white/10 bg-slate-900/60 p-6 shadow-[0_16px_40px_rgba(2,6,23,0.45)] backdrop-blur-xl sm:p-8">
                 <h2 className="mb-5 flex items-center gap-2 text-lg font-bold font-outfit text-white sm:text-xl">

@@ -27,6 +27,7 @@ import LabAnalyticsPanel from '../components/lab2D/LabAnalyticsPanel';
 import LabSessionController from '../components/lab2D/LabSessionController';
 import LabEnhancementsHUD from '../components/ui/LabEnhancementsHUD';
 import ArenaMissionPanel from '../components/arena/ArenaMissionPanel';
+import LabReportModal from '../components/lab2D/LabReportModal';
 import {
     FlaskConical, RefreshCw, Database, ArrowLeft, Book, X,
     Activity, Droplets, Brain, BookOpen, PlayCircle, Info, Undo2
@@ -97,6 +98,7 @@ export default function VirtualLab2D() {
 
     const [showPHPanel, setShowPHPanel] = useState(false);
     const [showLevelSelector, setShowLevelSelector] = useState(false);
+    const [summaryData, setSummaryData] = useState(null);
     const [pendingLessonId, setPendingLessonId] = useState(null);
     const [showQuiz, setShowQuiz] = useState(false);
     const [completedLessonId, setCompletedLessonId] = useState(null);
@@ -322,7 +324,6 @@ export default function VirtualLab2D() {
 
                     <div className="flex items-center px-6 border-l border-white/10">
                         <LabSessionController 
-                            labName="Advanced Virtual Lab"
                             isActive={hasStarted}
                             onStart={() => {
                                 setHasStarted(true);
@@ -331,6 +332,14 @@ export default function VirtualLab2D() {
                             onEnd={async (results) => {
                                 setHasStarted(false);
                                 addXP(300);
+                                const totalChemicals = Object.values(containers).reduce((acc, c) => acc + (c?.components?.length || 0), 0);
+                                setSummaryData({
+                                    labName: currentLesson?.title || "Reaction Matrix Lab",
+                                    xpGained: 300,
+                                    rating: results.feedback?.rating || 5,
+                                    durationSeconds: results.timeSpent,
+                                    chemicalsCount: totalChemicals
+                                });
                                 try {
                                     await addDoc(collection(db, 'experiment_history'), {
                                         experimentName: currentLesson?.title || "Advanced 2D Lab",
@@ -346,8 +355,6 @@ export default function VirtualLab2D() {
                                 } catch (e) {
                                     console.warn("Failed to sync history:", e);
                                 }
-                                if (currentLesson) handleExperimentComplete();
-                                else resetLab();
                             }}
                             labName={currentLesson?.title || "Reaction Matrix Lab"}
                             durationMinutes={45}
@@ -875,6 +882,16 @@ export default function VirtualLab2D() {
                     ))}
                 </div>
             </footer>
+
+            <LabReportModal
+                isOpen={!!summaryData}
+                onClose={() => {
+                    setSummaryData(null);
+                    if (currentLesson) handleExperimentComplete();
+                    else resetLab();
+                }}
+                summaryData={summaryData}
+            />
 
             <AnimatePresence>
                 {showLevelSelector && (

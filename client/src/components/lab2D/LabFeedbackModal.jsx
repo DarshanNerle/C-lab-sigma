@@ -5,7 +5,10 @@ import { Star, Send, X, MessageSquare, CheckCircle2, ClipboardCheck } from 'luci
 
 /**
  * LabFeedbackModal - High-fidelity feedback interface
- * Optimized for C-Lab Master aesthetics
+ * Optimized for C-Lab Master aesthetics.
+ *
+ * Uses createPortal targeting document.fullscreenElement (when in
+ * fullscreen) or document.body, so the modal is always visible.
  */
 export default function LabFeedbackModal({ isOpen, onClose, onSubmit, labName }) {
     const [rating, setRating] = useState(0);
@@ -21,15 +24,18 @@ export default function LabFeedbackModal({ isOpen, onClose, onSubmit, labName })
             setSubmitted(false);
             setRating(0);
             setFeedback('');
-        }, 2000);
+        }, 1000);
     };
 
     if (typeof document === 'undefined') return null;
 
+    // Portal target: prefer fullscreen element so modal is visible in fullscreen mode
+    const portalTarget = document.fullscreenElement || document.body;
+
     return createPortal(
         <AnimatePresence>
             {isOpen && (
-                <div className="fixed inset-0 z-[100000] flex items-center justify-center p-4">
+                <div className="fixed inset-0 flex items-center justify-center p-4" style={{ zIndex: 150000 }}>
                     {/* Backdrop with extreme blur and dark tint */}
                     <motion.div
                         initial={{ opacity: 0 }}
@@ -44,7 +50,8 @@ export default function LabFeedbackModal({ isOpen, onClose, onSubmit, labName })
                         initial={{ opacity: 0, scale: 0.9, y: 40, filter: 'blur(10px)' }}
                         animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }}
                         exit={{ opacity: 0, scale: 0.95, y: 20, filter: 'blur(20px)' }}
-                        className="relative w-full max-w-lg bg-slate-900 border border-white/10 rounded-[2.5rem] overflow-hidden shadow-[0_0_100px_rgba(79,70,229,0.3)] z-10"
+                        className="relative w-full max-w-lg bg-slate-900 border border-white/10 rounded-[2.5rem] overflow-hidden shadow-[0_0_100px_rgba(79,70,229,0.3)]"
+                        style={{ zIndex: 150001 }}
                     >
                         {/* Futuristic Header Accent */}
                         <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-indigo-500 to-transparent opacity-50" />
@@ -170,7 +177,7 @@ export default function LabFeedbackModal({ isOpen, onClose, onSubmit, labName })
                                         <motion.div 
                                             initial={{ width: 0 }}
                                             animate={{ width: "100%" }}
-                                            transition={{ duration: 1.5, ease: "circOut" }}
+                                            transition={{ duration: 0.8, ease: "circOut" }}
                                             className="h-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]"
                                         />
                                     </div>
@@ -187,6 +194,6 @@ export default function LabFeedbackModal({ isOpen, onClose, onSubmit, labName })
                 </div>
             )}
         </AnimatePresence>,
-        document.body
+        portalTarget
     );
 }
