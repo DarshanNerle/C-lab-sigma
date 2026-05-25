@@ -1,4 +1,4 @@
-import { getFirebaseConfigSummary } from '../firebase';
+import { getFirebaseConfigSummary } from '../firebase.js';
 
 // C-LAB v6.1 Serverless Router
 const ROUTES = new Map([
