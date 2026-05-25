@@ -8,3 +8,5 @@ dist
 eslint_output.json
 lint_log.txt
 ts_errors.txt
+scratch/
+*_utf8_full.txt
